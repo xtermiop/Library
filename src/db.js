@@ -20,6 +20,7 @@ export function isQuotaError(e) {
 const DEFAULT_SETTINGS = {
   key: 'main',
   shelfStyle: 'book', // hanging shelf is deferred
+  theme: 'system',
   persistRequested: false,
   persisted: false,
   remindSnoozedUntil: 0,

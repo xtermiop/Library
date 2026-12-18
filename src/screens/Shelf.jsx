@@ -5,6 +5,8 @@ import { reportError } from '../autosave'
 
 const REMIND_AFTER_MS = 14 * 24 * 60 * 60 * 1000
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000
+const THEME_ORDER = ['system', 'light', 'dark']
+const THEME_LABELS = { system: 'System', light: 'Light', dark: 'Dark' }
 
 export default function Shelf({ onNew, onOpen }) {
   const books = useLiveQuery(() => db.books.orderBy('createdAt').toArray(), [])
@@ -18,6 +20,8 @@ export default function Shelf({ onNew, onOpen }) {
   const now = Date.now()
   const needsBackup = books.some((b) => b.updatedAt > (b.lastExportAt || 0) && now - (b.lastExportAt || b.createdAt) > REMIND_AFTER_MS)
   const showReminder = needsBackup && now > (settings?.remindSnoozedUntil || 0)
+  const currentTheme = THEME_ORDER.includes(settings?.theme) ? settings.theme : 'system'
+  const nextTheme = THEME_ORDER[(THEME_ORDER.indexOf(currentTheme) + 1) % THEME_ORDER.length]
 
   async function onFile(e) {
     const file = e.target.files?.[0]
@@ -36,7 +40,16 @@ export default function Shelf({ onNew, onOpen }) {
     <main className="screen shelf-screen">
       <header className="shelf-head">
         <h1>My Library</h1>
-        <button type="button" className="btn ghost" onClick={() => fileRef.current?.click()}>Import book</button>
+        <div className="shelf-actions">
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => patchSettings({ theme: nextTheme })}
+          >
+            Theme: {THEME_LABELS[currentTheme]}
+          </button>
+          <button type="button" className="btn ghost" onClick={() => fileRef.current?.click()}>Import book</button>
+        </div>
         <input ref={fileRef} type="file" accept=".book" hidden onChange={onFile} />
       </header>
 
