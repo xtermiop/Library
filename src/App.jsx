@@ -3,17 +3,20 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, initStorage } from './db'
 import { reportError, startLifecycleSaving } from './autosave'
 import { SaveNotice } from './components/Dialog'
+import Home from './screens/Home'
 import Shelf from './screens/Shelf'
 import NewBook from './screens/NewBook'
 import Opening from './screens/Opening'
 import Write from './screens/Write'
 import Settings from './screens/Settings'
+import Checklist from './screens/Checklist'
 
 const THEME_META_COLOR = { light: '#F3EDE3', dark: '#1A1612' }
 
-// Tiny state router: shelf -> new -> opening -> write <-> settings
+// Tiny state router: home -> checklist; home -> shelf -> new -> opening -> write <-> settings
 export default function App() {
-  const [route, setRoute] = useState({ name: 'shelf' })
+  const [route, setRoute] = useState({ name: 'home' })
+  const [shelfId, setShelfId] = useState(null)
   const [ready, setReady] = useState(false)
   const settings = useLiveQuery(() => db.settings.get('main'), [])
   const themePref = settings?.theme === 'light' || settings?.theme === 'dark' ? settings.theme : 'system'
@@ -40,15 +43,30 @@ export default function App() {
   if (!ready) return null
 
   const go = (name, extra = {}) => setRoute({ name, ...extra })
+  const toShelf = () => go('shelf')
 
   return (
     <>
       <SaveNotice />
+      {route.name === 'home' && (
+        <Home
+          onOpenShelf={(id) => { setShelfId(id); go('shelf') }}
+          onOpenChecklist={(checklistId) => go('checklist', { checklistId })}
+        />
+      )}
+      {route.name === 'checklist' && (
+        <Checklist key={route.checklistId} checklistId={route.checklistId} onBack={() => go('home')} onDeleted={() => go('home')} />
+      )}
       {route.name === 'shelf' && (
-        <Shelf onNew={() => go('new')} onOpen={(bookId) => go('opening', { bookId })} />
+        <Shelf
+          shelfId={shelfId}
+          onBack={() => go('home')}
+          onNew={() => go('new')}
+          onOpen={(bookId) => go('opening', { bookId })}
+        />
       )}
       {route.name === 'new' && (
-        <NewBook onCancel={() => go('shelf')} onCreated={(bookId) => go('opening', { bookId })} />
+        <NewBook shelfId={shelfId} onCancel={toShelf} onCreated={(bookId) => go('opening', { bookId })} />
       )}
       {route.name === 'opening' && (
         <Opening
@@ -56,14 +74,14 @@ export default function App() {
           bookId={route.bookId}
           onDone={() => go('write', { bookId: route.bookId })}
           onSettings={() => go('settings', { bookId: route.bookId })}
-          onShelf={() => go('shelf')}
+          onShelf={toShelf}
         />
       )}
       {route.name === 'write' && (
         <Write
           key={route.bookId}
           bookId={route.bookId}
-          onShelf={() => go('shelf')}
+          onShelf={toShelf}
           onSettings={() => go('settings', { bookId: route.bookId })}
         />
       )}
@@ -71,8 +89,8 @@ export default function App() {
         <Settings
           bookId={route.bookId}
           onBack={() => go('write', { bookId: route.bookId })}
-          onDeleted={() => go('shelf')}
-          onDuplicated={() => go('shelf')}
+          onDeleted={toShelf}
+          onDuplicated={toShelf}
         />
       )}
     </>

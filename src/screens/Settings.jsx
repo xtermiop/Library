@@ -4,6 +4,7 @@ import { db, patchBook, patchSettings, deleteBook, duplicateBook, exportBook } f
 import { reportError } from '../autosave'
 import { COVER_COLORS, PAPERS, PAPER_KEYS, PAGE_TYPES, LANGUAGES } from '../theme'
 import TextStyleEditor, { textCss } from '../components/TextStyle'
+import { onColor } from '../components/BookFaces'
 import { Dialog } from '../components/Dialog'
 
 export default function Settings({ bookId, onBack, onDeleted, onDuplicated }) {
@@ -23,6 +24,9 @@ export default function Settings({ bookId, onBack, onDeleted, onDuplicated }) {
     setBook((b) => ({ ...b, ...patch }))
     try { await patchBook(book.id, patch) } catch (e) { reportError(e) }
   }
+
+  const changeCover = (patch) => change({ cover: { ...book.cover, ...patch } })
+  const changeTitlePage = (patch) => change({ titlePage: { ...book.titlePage, ...patch } })
 
   function setLanguage(language) {
     // Arabic turns RTL on by default; the toggle can still be changed afterwards.
@@ -56,27 +60,50 @@ export default function Settings({ bookId, onBack, onDeleted, onDuplicated }) {
         <span />
       </header>
 
-      <label className="field">
-        <span>Title</span>
-        <input value={book.title} dir="auto" maxLength={120} onChange={(e) => change({ title: e.target.value })} onBlur={() => !book.title.trim() && change({ title: 'Untitled' })} />
-      </label>
+      <section className="settings-group" aria-labelledby="cover-h">
+        <h2 id="cover-h">Cover</h2>
+        <label className="field">
+          <span>Cover title</span>
+          <input value={book.cover.title} dir="auto" maxLength={120} onChange={(e) => changeCover({ title: e.target.value })} onBlur={() => !book.cover.title.trim() && changeCover({ title: 'Untitled' })} />
+        </label>
 
-      <div className="field">
-        <span>Title and cover text</span>
-        <TextStyleEditor value={book.titleStyle} onChange={(titleStyle) => change({ titleStyle })} />
-        <div className="preview" style={{ background: book.coverColor }}>
-          <span dir="auto" style={textCss(book.titleStyle, '#F3EDE3')}>{book.title}</span>
+        <div className="field">
+          <span>Cover colour</span>
+          <div className="row">
+            {COVER_COLORS.map((c) => (
+              <button key={c} type="button" className={`swatch big ${book.cover.colour === c ? 'on' : ''}`} style={{ background: c }} onClick={() => changeCover({ colour: c })} title={c} />
+            ))}
+          </div>
         </div>
-      </div>
 
-      <div className="field">
-        <span>Cover color</span>
-        <div className="row">
-          {COVER_COLORS.map((c) => (
-            <button key={c} type="button" className={`swatch big ${book.coverColor === c ? 'on' : ''}`} style={{ background: c }} onClick={() => change({ coverColor: c })} title={c} />
-          ))}
+        <div className="field">
+          <span>Cover text style</span>
+          <TextStyleEditor value={book.cover.textStyle} onChange={(textStyle) => changeCover({ textStyle })} />
+          <div className="preview" style={{ background: book.cover.colour }}>
+            <span dir="auto" style={textCss(book.cover.textStyle, onColor(book.cover.colour))}>{book.cover.title}</span>
+          </div>
         </div>
-      </div>
+      </section>
+
+      <section className="settings-group" aria-labelledby="tp-h">
+        <h2 id="tp-h">Title page <small>(the page inside the cover; empty fields print nothing)</small></h2>
+        <label className="field">
+          <span>Subtitle</span>
+          <input value={book.titlePage.subtitle} dir="auto" maxLength={120} onChange={(e) => changeTitlePage({ subtitle: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>Author</span>
+          <input value={book.titlePage.author} dir="auto" maxLength={120} onChange={(e) => changeTitlePage({ author: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>Date</span>
+          <input value={book.titlePage.date} dir="auto" maxLength={60} onChange={(e) => changeTitlePage({ date: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>Dedication</span>
+          <input value={book.titlePage.dedication} dir="auto" maxLength={400} onChange={(e) => changeTitlePage({ dedication: e.target.value })} />
+        </label>
+      </section>
 
       <div className="field">
         <span>Paper <small>(applies to every page)</small></span>
@@ -142,7 +169,7 @@ export default function Settings({ bookId, onBack, onDeleted, onDuplicated }) {
 
       {dialog === 'export' && (
         <Dialog title="Export book" confirmLabel="Export .book file" onConfirm={doExport} onCancel={() => setDialog(null)}>
-          <p>This saves “{book.title}” as a .book file you can store or move, and import again from the shelf.</p>
+          <p>This saves “{book.cover.title}” as a .book file you can store or move, and import again from the shelf.</p>
           <p><strong>The file is not encrypted.</strong> Anyone who has it can read your writing.</p>
         </Dialog>
       )}
@@ -151,12 +178,12 @@ export default function Settings({ bookId, onBack, onDeleted, onDuplicated }) {
           title="Delete this book?"
           confirmLabel="Delete forever"
           danger
-          disabled={typed !== book.title}
+          disabled={typed !== book.cover.title}
           onConfirm={doDelete}
           onCancel={() => setDialog(null)}
         >
           <p>All of its pages will be removed. Nothing can be recovered. Type the book title to confirm:</p>
-          <p><strong dir="auto">{book.title}</strong></p>
+          <p><strong dir="auto">{book.cover.title}</strong></p>
           <input value={typed} dir="auto" onChange={(e) => setTyped(e.target.value)} autoFocus />
         </Dialog>
       )}

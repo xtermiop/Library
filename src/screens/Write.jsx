@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { db, addPage, deletePage, getPages } from '../db'
 import { flush, queueSave, reportError } from '../autosave'
 import { PAPERS } from '../theme'
-import { textCss } from '../components/TextStyle'
+import { TitlePageContent } from '../components/BookFaces'
 import { Dialog } from '../components/Dialog'
 import PageEditor from '../components/PageEditor'
 import Ribbon from '../components/Ribbon'
@@ -126,7 +126,7 @@ export default function Write({ bookId, onShelf, onSettings }) {
       <header className={`toolbar ${bar ? '' : 'faded'}`} onPointerUp={(e) => e.stopPropagation()}>
         <div className="toolbar-row">
           <button type="button" className="btn ghost" onClick={onShelf}>← Shelf</button>
-          <span className="where">{book.title}</span>
+          <span className="where">{book.cover.title}</span>
           <button type="button" className="btn ghost" onClick={onSettings}>Settings</button>
         </div>
         <Ribbon
@@ -147,8 +147,7 @@ export default function Write({ bookId, onShelf, onSettings }) {
           if (s.type === 'title') {
             return (
               <div key="title" className="page title-leaf" style={{ background: paper.css ?? paper.bg, color: paper.ink }}>
-                <h2 dir="auto" style={textCss(book.titleStyle, paper.ink)}>{book.title}</h2>
-                <small>Draft 1</small>
+                <TitlePageContent titlePage={book.titlePage} textStyle={book.textStyle} />
               </div>
             )
           }

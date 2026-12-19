@@ -3,7 +3,7 @@ import { createBook } from '../db'
 import { reportError } from '../autosave'
 import { COVER_COLORS, PAPERS, PAPER_KEYS } from '../theme'
 
-export default function NewBook({ onCancel, onCreated }) {
+export default function NewBook({ shelfId, onCancel, onCreated }) {
   const [title, setTitle] = useState('')
   const [coverColor, setCoverColor] = useState(COVER_COLORS[0])
   const [paper, setPaper] = useState('beige')
@@ -14,7 +14,7 @@ export default function NewBook({ onCancel, onCreated }) {
     if (busy) return
     setBusy(true)
     try {
-      const book = await createBook({ title, coverColor, paper })
+      const book = await createBook({ title, coverColor, paper, shelfId }) // always onto this shelf
       onCreated(book.id)
     } catch (e) {
       reportError(e)
