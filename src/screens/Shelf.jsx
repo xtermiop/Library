@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
+import { textCss } from '../components/TextStyle'
+import { onColor } from '../components/BookFaces'
+import SpiralCoil from '../components/SpiralCoil'
+import LooseSheets from '../components/LooseSheets'
+import { PAPERS } from '../theme'
+import { bindingOf, ringStyleOf, ringColourOf } from '../binding'
 
-// One shelf, opened: its books in a row, with a "+ New book" slot at the end.
+// One shelf, opened: each book drawn as an upright front cover, with a "+ New book" slot at the end.
 // Two-tap open: the first tap selects (lifts) a book, the second tap on the same book opens it.
 export default function Shelf({ shelfId, onBack, onNew, onOpen }) {
   const shelf = useLiveQuery(() => db.shelves.get(shelfId), [shelfId])
@@ -57,27 +63,45 @@ export default function Shelf({ shelfId, onBack, onNew, onOpen }) {
       {/* Tapping the empty part of the shelf clears the selection. */}
       <div className="shelf-stage" onClick={() => setSelectedId(null)}>
         <div className="shelf-row" ref={rowRef}>
-          {books.map((b) => (
-            <button
-              key={b.id}
-              type="button"
-              data-book-id={b.id}
-              className={`slot with-book ${selectedId === b.id ? 'selected' : ''}`}
-              aria-pressed={selectedId === b.id}
-              aria-label={`${b.cover.title}. ${selectedId === b.id ? 'Tap again to open.' : 'Tap to select.'}`}
-              onClick={(e) => tapBook(e, b.id)}
-            >
-              <span className="slot-label">
-                <i className="dot" style={{ background: b.cover.colour }} />
-                {b.cover.title}
-              </span>
-            </button>
-          ))}
+          {books.map((b) => {
+            const isSelected = selectedId === b.id
+            // Cover title uses the cover text style; sized down to fit a 150 px cover, and centred.
+            const loose = bindingOf(b) === 'loose'
+            const titleStyle = { ...textCss(b.cover.textStyle, onColor(b.cover.colour)), textAlign: 'center' }
+            titleStyle.fontSize = `min(calc(${titleStyle.fontSize} * 0.5), 30px)`
+            // Loose sheets: the same cover text style, in the paper's ink, centred on the top sheet.
+            const paperInk = (PAPERS[b.paper] ?? PAPERS.beige).ink
+            const looseTitleStyle = { ...textCss(b.cover.textStyle, paperInk), textAlign: 'center', fontSize: titleStyle.fontSize }
+            return (
+              <button
+                key={b.id}
+                type="button"
+                data-book-id={b.id}
+                className={`shelf-book ${loose ? 'loose' : ''} ${bindingOf(b) === 'spiral' && ringStyleOf(b) === 'double' ? 'ring-double' : ''} ${isSelected ? 'selected' : ''}`}
+                style={loose ? undefined : { backgroundColor: b.cover.colour }}
+                aria-pressed={isSelected}
+                aria-label={`${b.cover.title}. ${isSelected ? 'Tap again to open.' : 'Tap to select.'}`}
+                onClick={(e) => tapBook(e, b.id)}
+              >
+                {loose ? (
+                  <LooseSheets book={b} titleStyle={looseTitleStyle} />
+                ) : (
+                  <>
+                    {bindingOf(b) === 'spiral' && (
+                      <SpiralCoil className="shelf-coil" holes={10} ringStyle={ringStyleOf(b)} ringColour={ringColourOf(b)} />
+                    )}
+                    <span className="shelf-book-title" dir="auto" style={titleStyle}>{b.cover.title}</span>
+                  </>
+                )}
+              </button>
+            )
+          })}
           {/* Always the last slot; it adds a book to THIS shelf and never creates a shelf. */}
-          <button type="button" className="slot empty" onClick={(e) => { e.stopPropagation(); onNew() }}>
-            <span className="slot-label">+ New book</span>
+          <button type="button" className="shelf-new" onClick={(e) => { e.stopPropagation(); onNew() }}>
+            + New book
           </button>
         </div>
+        <div className="shelf-board" aria-hidden="true" />
       </div>
     </main>
   )

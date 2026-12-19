@@ -1,7 +1,7 @@
 import Dexie from 'dexie'
 import { migrateBookV2, emptyTitlePage } from './migrate'
 import { emptyDoc, textToDoc, pageDoc } from './docs'
-import { DEFAULT_TEXT_STYLE, DEFAULT_TITLE_STYLE, COVER_COLORS, PAPERS, PAGE_TYPES, LANGUAGES } from './theme'
+import { DEFAULT_TEXT_STYLE, DEFAULT_TITLE_STYLE, COVER_COLORS, PAPERS, PAGE_TYPES, LANGUAGES, BINDINGS, RING_STYLES, RING_COLOURS } from './theme'
 
 export const db = new Dexie('book-library')
 db.version(1).stores({
@@ -36,6 +36,22 @@ db.version(3).stores({
   checklists: 'id, createdAt, position',
   checklistItems: 'id, checklistId, position',
 })
+
+// v4: book binding (hardcover, spiral or loose). No new tables; every existing book is stamped
+// "hardcover", which is how it has always looked. Its text is not touched.
+db.version(4).stores({
+  shelves: 'id, position',
+  books: 'id, createdAt, updatedAt, shelfId',
+  pages: 'id, bookId, [bookId+index]',
+  settings: 'key',
+  checklists: 'id, createdAt, position',
+  checklistItems: 'id, checklistId, position',
+})
+  .upgrade(async (tx) => {
+    await tx.table('books').toCollection().modify((b) => {
+      if (!b.binding) b.binding = 'hardcover'
+    })
+  })
 
 const DEFAULT_SHELF_NAME = 'My shelf'
 export { emptyTitlePage }
@@ -94,7 +110,7 @@ export async function ensureDefaultShelf() {
 
 /* ---------- books ---------- */
 
-export async function createBook({ title, coverColor, paper, shelfId } = {}) {
+export async function createBook({ title, coverColor, paper, shelfId, binding, ringStyle, ringColour } = {}) {
   const now = Date.now()
   const shelf = shelfId ? { id: shelfId } : await ensureDefaultShelf()
   const book = {
@@ -107,6 +123,9 @@ export async function createBook({ title, coverColor, paper, shelfId } = {}) {
     },
     titlePage: emptyTitlePage(),
     paper: paper || 'beige',
+    binding: BINDINGS[binding] ? binding : 'hardcover',
+    ringStyle: RING_STYLES[ringStyle] ? ringStyle : 'single',
+    ringColour: RING_COLOURS[ringColour] ? ringColour : 'silver',
     pageType: 'ruled',
     direction: 'ltr',
     language: 'en',
@@ -230,6 +249,9 @@ export async function importBookFile(file, shelfId) {
       dedication: str(tp.dedication, 400),
     },
     paper: PAPERS[b.paper] ? b.paper : 'beige',
+    binding: BINDINGS[b.binding] ? b.binding : 'hardcover', // files from before binding existed are hardcover
+    ringStyle: RING_STYLES[b.ringStyle] ? b.ringStyle : 'single',
+    ringColour: RING_COLOURS[b.ringColour] ? b.ringColour : 'silver',
     pageType: PAGE_TYPES[b.pageType] ? b.pageType : 'ruled',
     direction: b.direction === 'rtl' ? 'rtl' : 'ltr',
     language: LANGUAGES[b.language] ? b.language : 'en',

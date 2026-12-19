@@ -8,6 +8,7 @@ const SAVE_EVERY_MS = 3000
 const RETRY_MS = 5000
 
 const pending = new Map() // pageId -> { bookId, doc }
+const pendingBooks = new Map() // bookId -> book fields to write (title page, etc.)
 let timer = null
 let retryTimer = null
 
@@ -36,11 +37,18 @@ export function queueSave(pageId, bookId, doc) {
   if (!timer) timer = setTimeout(flush, SAVE_EVERY_MS)
 }
 
+// Book-level fields (for example the title page). Same queue, same timing and retry as page text.
+export function queueBookPatch(bookId, patch) {
+  pendingBooks.set(bookId, { ...(pendingBooks.get(bookId) || {}), ...patch })
+  if (!timer) timer = setTimeout(flush, SAVE_EVERY_MS)
+}
+
 export async function flush() {
   clearTimeout(timer)
   timer = null
-  if (!pending.size) return true
+  if (!pending.size && !pendingBooks.size) return true
   const batch = [...pending]
+  const bookBatch = [...pendingBooks]
   try {
     const now = Date.now()
     await db.transaction('rw', db.pages, db.books, async () => {
@@ -48,9 +56,13 @@ export async function flush() {
         await db.pages.update(id, { doc: v.doc, updatedAt: now })
         await db.books.update(v.bookId, { updatedAt: now })
       }
+      for (const [bookId, patch] of bookBatch) {
+        await db.books.update(bookId, { ...patch, updatedAt: now })
+      }
     })
     // Drop only entries that haven't changed while saving.
     for (const [id, v] of batch) if (pending.get(id) === v) pending.delete(id)
+    for (const [id, v] of bookBatch) if (pendingBooks.get(id) === v) pendingBooks.delete(id)
     clearTimeout(retryTimer)
     retryTimer = null
     setStatus('ok')

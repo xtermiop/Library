@@ -90,21 +90,6 @@ h1 { font-size: 20px; margin: 0; font-weight: 600; }
 /* Shelf */
 .shelf-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0 16px; flex-wrap: wrap; }
 .shelf-actions { display: flex; align-items: center; gap: 4px; }
-.shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
-.slot {
-  position: relative; aspect-ratio: 1 / 1.1; border: 0; border-radius: 6px;
-  background-color: var(--wood); /* fallback if the images are missing */
-  background-repeat: no-repeat; background-position: center; background-size: contain;
-  box-shadow: inset 0 -6px 0 var(--wood-edge);
-}
-.slot.with-book { background-image: url('/shelf_with_book.png'); }
-.slot.empty { background-image: url('/shelf_empty.png'); }
-.slot-label {
-  position: absolute; left: 6px; right: 6px; bottom: 10px; display: flex; gap: 6px; align-items: center; justify-content: center;
-  font-size: 13px; font-weight: 600; color: var(--slot-label); text-shadow: 0 1px 2px var(--slot-shadow);
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-}
-.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; outline: 1.5px solid var(--slot-label); }
 .banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--banner); border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; font-size: 14px; }
 .banner.error { background: var(--banner-error); }
 
@@ -172,14 +157,65 @@ h1 { font-size: 20px; margin: 0; font-weight: 600; }
   border: 1.5px solid var(--wood-edge); border-radius: 12px; background: var(--surface); box-shadow: inset 0 -5px 0 var(--wood-edge); }
 .shelf-card-name { font-weight: 600; font-size: 17px; }
 .shelf-card-count { color: var(--ink-soft); font-size: 14px; }
-.shelf-stage { min-height: 60vh; padding: 12px 0 32px; }
-.shelf-row { display: flex; gap: 16px; overflow-x: auto; padding: 18px 4px 20px; scroll-snap-type: x proximity; align-items: flex-end; }
-.shelf-row .slot { flex: 0 0 150px; min-width: 44px; min-height: 44px; scroll-snap-align: start; transition: transform 150ms ease, box-shadow 150ms ease; }
-.slot.selected { transform: translateY(-8px); box-shadow: inset 0 -6px 0 var(--wood-edge), 0 10px 18px var(--shadow-strong); outline: 2px solid var(--accent); outline-offset: 2px; }
-.slot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Inside a shelf: books drawn as upright front covers (CSS only, no images) */
+.shelf-stage { min-height: 60vh; padding: 16px 0 0; }
+.shelf-row { display: grid; grid-template-columns: repeat(auto-fill, 150px); justify-content: start; gap: 24px 16px; padding: 12px 4px 0; }
+
+/* The cover: 3:4, 4px corners, cover colour from inline style (book.cover.colour). */
+.shelf-book, .shelf-new {
+  position: relative; width: 150px; aspect-ratio: 3 / 4; min-width: 44px; min-height: 44px; padding: 0; margin: 0;
+  border: 0; border-radius: 4px; overflow: hidden; text-align: start;
+}
+.shelf-book {
+  background-color: var(--wood); /* overridden inline by the cover colour */
+  box-shadow: 0 8px 12px -4px var(--shadow), 0 2px 3px var(--shadow);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+/* Hinge: darker strip down the left edge, about 6% of the width. */
+.shelf-book::before {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 6%;
+  background: var(--cover-spine);
+  box-shadow: inset -1px 0 0 var(--cover-spine);
+}
+/* Page block: cream lines down the right edge, so the book reads as hardcover. */
+.shelf-book::after {
+  content: ''; position: absolute; top: 3%; bottom: 3%; right: 0; width: 4%;
+  background: repeating-linear-gradient(to right, var(--surface) 0 1px, var(--line-soft) 1px 2px);
+  border-left: 1px solid var(--line-soft);
+  border-radius: 0 2px 2px 0;
+}
+.shelf-book-title {
+  position: absolute; top: 14%; left: calc(6% + 10px); right: calc(4% + 10px);
+  margin: 0; text-align: center; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+}
+/* Empty slot: same size, dashed outline, label centred. */
+.shelf-new {
+  display: grid; place-items: center; padding: 10px; background: transparent;
+  border: 2px dashed var(--outline-strong); color: var(--ink-soft); font-weight: 600; font-size: 14px; text-align: center;
+}
+/* Two-tap: the first tap lifts the book with a soft shadow. */
+.shelf-book.selected {
+  transform: translateY(-8px);
+  box-shadow: 0 16px 20px -6px var(--shadow-strong), 0 4px 6px var(--shadow);
+  outline: 2px solid var(--accent); outline-offset: 3px;
+}
+.shelf-book:focus-visible, .shelf-new:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* The shelf line the covers stand on. */
+.shelf-board { height: 14px; margin-top: 4px; border-radius: 3px; background: var(--wood); box-shadow: inset 0 -4px 0 var(--wood-edge), 0 2px 4px var(--shadow); }
 @media (prefers-reduced-motion: reduce) {
-  .shelf-row .slot { transition: none; }
-  .slot.selected { transform: none; } /* no lift animation; the shadow and outline still show the selection */
+  .shelf-book { transition: none; }
+  .shelf-book.selected { transform: none; } /* no lift animation; shadow and outline still mark the selection */
+}
+/* Hover pull-out: only with a real mouse (hover + fine pointer), and off under reduced motion.
+   The book slides forward out of the row and its shadow grows. Hover never opens a book;
+   phones keep the first-tap lift and second-tap open. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .shelf-book { transition: transform 180ms ease-out, box-shadow 180ms ease-out; }
+  .shelf-book:hover {
+    transform: translate(0, -12px) scale(1.04);
+    box-shadow: 0 26px 28px -10px var(--shadow-strong), 0 8px 14px var(--shadow);
+  }
 }
 
 /* Settings groups, cover and title page (round 1) */
@@ -220,3 +256,71 @@ h1 { font-size: 20px; margin: 0; font-weight: 600; }
 .ck-add { display: flex; align-items: center; gap: 4px; min-height: 48px; width: 100%; border: 0; background: transparent; color: var(--ink-soft); font-size: 17px; text-align: start; padding: 0; }
 .ck-plus { width: 44px; text-align: center; font-size: 24px; line-height: 1; }
 .ck-completed { margin-top: 24px; }
+
+/* Editable title page (round 4) */
+/* Text-only margin tag: no background, a thin outline around the label. The button itself is a
+   transparent 44 x 44 px tap area; only the small outline is visible. Ink comes from --edit-ink (set per paper). */
+.tp-edit { position: absolute; top: 0; right: 2px; z-index: 2; min-width: 44px; min-height: 44px; padding: 0; margin: 0; border: 0; background: none; color: var(--edit-ink); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; line-height: 1.2; outline: none; }
+.tp-edit-label { position: relative; display: inline-block; padding: 6px; border-radius: 2px; }
+.tp-edit-label::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--edit-ink); border-radius: 2px; opacity: 0.6; pointer-events: none; }
+.tp-edit:hover .tp-edit-label::after, .tp-edit:focus-visible .tp-edit-label::after { opacity: 1; }
+.tp-edit:focus-visible .tp-edit-label { outline: 2px solid var(--edit-ink); outline-offset: 3px; }
+.tp-form { display: flex; flex-direction: column; gap: 14px; width: 100%; padding: 0 28px; }
+.tp-field { display: flex; flex-direction: column; gap: 2px; }
+.tp-label { font-family: var(--ui); font-size: 12px; opacity: 0.7; }
+.tp-input { width: 100%; border: 0; background: transparent; color: inherit; padding: 6px 2px; font-size: 16px; outline: none; }
+.tp-input:focus { box-shadow: 0 1px 0 var(--accent); }
+
+/* Spiral binding (round 6): a metal coil. Sizes come from --lw (loop width), --lh (loop height), --lb (border stroke).
+   Browsers snap border widths to whole pixels, so the 2.5 px stroke on the open page is a 2 px border plus a 0.5 px inset line (--lx).
+   Each hole has a dark punched slot behind the loop, and each loop has a light top-left edge, a dark
+   bottom-right edge, a pale halo and a soft drop shadow, so every ring colour reads on dark and light covers. */
+.coil { --lw: 11px; --lh: 13px; --lb: 2px; --lx: 0px; --gap: 2px;
+  position: absolute; top: 4%; bottom: 4%; left: 0; width: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; z-index: 1; }
+.coil-hole { position: relative; flex: none; width: 0; height: 0; }
+.coil-hole::before { content: ''; position: absolute; left: 0; top: 0; width: calc(var(--lw) * 0.5); height: calc(var(--lh) * 0.55); transform: translate(-50%, -50%); border-radius: 50%; background: rgba(0,0,0,0.55); }
+.coil[data-style="double"] .coil-hole::before { width: calc(var(--lw) * 1.7); }
+.coil-loop { position: absolute; top: calc(var(--lh) / -2); left: calc(var(--lw) / -2); width: var(--lw); height: var(--lh); box-sizing: border-box;
+  border: var(--lb) solid var(--ring); border-radius: 50%;
+  box-shadow: inset 0 0 0 var(--lx) var(--ring), 0 0 0 1px rgba(0,0,0,0.35), 0 0 0 2px rgba(255,255,255,0.3), 1px 2px 2px 1px rgba(0,0,0,0.35); }
+@supports (color: color-mix(in srgb, red, blue)) {
+  .coil-loop { border-color: color-mix(in srgb, var(--ring) 45%, #fff) color-mix(in srgb, var(--ring) 60%, #000) color-mix(in srgb, var(--ring) 60%, #000) color-mix(in srgb, var(--ring) 45%, #fff); }
+}
+.coil[data-style="double"] .coil-loop { left: calc(var(--lw) * -1 - var(--gap) / 2); }
+.coil[data-style="double"] .coil-loop.second { left: calc(var(--gap) / 2); }
+/* On the shelf card: the coil runs down the spine edge, over the hinge strip. Ten loops fit the card height. */
+.shelf-coil { --lw: 11px; --lh: 13px; --lb: 2px; left: 8px; top: 5%; bottom: 5%; }
+.shelf-coil[data-style="double"] { --lw: 10px; --lh: 12px; left: 13px; }
+/* A double coil is wider, so its title starts a little further in. */
+.shelf-book.ring-double .shelf-book-title { left: calc(6% + 20px); }
+/* On the cover (Opening screen): same loop size as the shelf card, on the spine edge. */
+.cover-coil { --lw: 11px; --lh: 13px; --lb: 2px; left: 9px; top: 6%; bottom: 6%; }
+.cover-coil[data-style="double"] { --lw: 10px; --lh: 12px; left: 14px; }
+/* On the open book: the coil runs down the fold of the spread (or the left edge of a single page). */
+.spread { position: relative; }
+.spread-coil { --lw: 20px; --lh: 24px; --lb: 2px; --lx: 0.5px; left: 50%; top: calc(12px + var(--lh)); bottom: calc(12px + var(--lh)); }
+.spread-coil[data-style="double"] { --lw: 18px; --lh: 22px; }
+.spread-coil.edge { left: calc(20px + (100% - 32px - min(520px, 100% - 32px)) / 2); }
+/* Phones: the page leaves room on the left (spiral books only) so the whole coil stays on screen. */
+@media (max-width: 759px) {
+  .spread.spiral { padding-left: 20px; }
+  .spread-coil { --lw: 16px; --lh: 20px; }
+  .spread-coil[data-style="double"] { --lw: 15px; --lh: 19px; }
+}
+/* Binding and ring choices (new book and settings). */
+.ring-chip { display: inline-flex; align-items: center; gap: 8px; }
+.ring-chip i { width: 16px; height: 16px; border-radius: 50%; outline: 1px solid var(--outline-strong); display: inline-block; }
+
+/* Loose sheets (round 6): the same box as a hardcover (width, 3:4 ratio, top position), no cover, no spine.
+   Four paper sheets filling the box, offset a little so the edges show. */
+.shelf-book.loose, .shelf-book.loose.selected, .shelf-book.loose:hover { background: transparent; box-shadow: none; overflow: visible; }
+.shelf-book.loose::before, .shelf-book.loose::after { display: none; }
+.loose-stack { position: absolute; inset: 0; }
+.loose-sheet { position: absolute; inset: 4px; border-radius: 2px; display: flex; align-items: center; justify-content: center; padding: 14px 12px; box-shadow: 0 0 0 1px var(--line-soft), 0 2px 5px var(--shadow); }
+.loose-sheet.s0 { transform: translate(-3px, -3px) rotate(-1deg); }
+.loose-sheet.s1 { transform: translate(-1px, -1px) rotate(-0.4deg); }
+.loose-sheet.s2 { transform: translate(1px, 1px) rotate(0.4deg); }
+.loose-sheet.s3 { transform: translate(3px, 3px) rotate(0.9deg); }
+.loose-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; margin: 0; width: 100%; text-align: center; }
+.spread.loose-sheets { gap: 14px; }
+.spread.loose-sheets .page { border-radius: 4px; border-left: 0; box-shadow: 0 1px 6px var(--shadow); }

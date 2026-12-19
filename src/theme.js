@@ -42,3 +42,14 @@ export const DEFAULT_TITLE_STYLE = {
 }
 
 export const LANGUAGES = { en: 'English', ar: 'Arabic' }
+
+// Binding: how the book is held together. Hardcover is the default and the look books had before.
+export const BINDINGS = { hardcover: 'Hardcover', spiral: 'Spiral', loose: 'Loose sheets' }
+export const RING_STYLES = { single: 'Single loop', double: 'Double loop' }
+// The four ring colours. The css value is the colour the coil is drawn in.
+export const RING_COLOURS = {
+  silver: { label: 'Silver', css: '#B8BEC6' },
+  black: { label: 'Black', css: '#2A2622' },
+  gold: { label: 'Gold', css: '#C9A227' },
+  rose: { label: 'Rose', css: '#C98A8A' },
+}

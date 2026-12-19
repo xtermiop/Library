@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, patchBook, patchSettings, deleteBook, duplicateBook, exportBook } from '../db'
 import { reportError } from '../autosave'
-import { COVER_COLORS, PAPERS, PAPER_KEYS, PAGE_TYPES, LANGUAGES } from '../theme'
+import { COVER_COLORS, PAPERS, PAPER_KEYS, PAGE_TYPES, LANGUAGES, BINDINGS, RING_STYLES, RING_COLOURS } from '../theme'
+import { bindingOf, ringStyleOf, ringColourOf } from '../binding'
 import TextStyleEditor, { textCss } from '../components/TextStyle'
 import { onColor } from '../components/BookFaces'
 import { Dialog } from '../components/Dialog'
@@ -61,12 +62,13 @@ export default function Settings({ bookId, onBack, onDeleted, onDuplicated }) {
       </header>
 
       <section className="settings-group" aria-labelledby="cover-h">
-        <h2 id="cover-h">Cover</h2>
+        <h2 id="cover-h">{bindingOf(book) === 'loose' ? 'Title' : 'Cover'}</h2>
         <label className="field">
-          <span>Cover title</span>
+          <span>{bindingOf(book) === 'loose' ? 'Title (on the top sheet)' : 'Cover title'}</span>
           <input value={book.cover.title} dir="auto" maxLength={120} onChange={(e) => changeCover({ title: e.target.value })} onBlur={() => !book.cover.title.trim() && changeCover({ title: 'Untitled' })} />
         </label>
 
+        {bindingOf(book) !== 'loose' && (
         <div className="field">
           <span>Cover colour</span>
           <div className="row">
@@ -76,12 +78,19 @@ export default function Settings({ bookId, onBack, onDeleted, onDuplicated }) {
           </div>
         </div>
 
+        )}
         <div className="field">
-          <span>Cover text style</span>
+          <span>{bindingOf(book) === 'loose' ? 'Title text style' : 'Cover text style'}</span>
           <TextStyleEditor value={book.cover.textStyle} onChange={(textStyle) => changeCover({ textStyle })} />
-          <div className="preview" style={{ background: book.cover.colour }}>
-            <span dir="auto" style={textCss(book.cover.textStyle, onColor(book.cover.colour))}>{book.cover.title}</span>
-          </div>
+          {bindingOf(book) === 'loose' ? (
+            <div className="preview" style={{ background: 'var(--surface)' }}>
+              <span dir="auto" style={textCss(book.cover.textStyle, 'var(--ink)')}>{book.cover.title}</span>
+            </div>
+          ) : (
+            <div className="preview" style={{ background: book.cover.colour }}>
+              <span dir="auto" style={textCss(book.cover.textStyle, onColor(book.cover.colour))}>{book.cover.title}</span>
+            </div>
+          )}
         </div>
       </section>
 
@@ -104,6 +113,46 @@ export default function Settings({ bookId, onBack, onDeleted, onDuplicated }) {
           <input value={book.titlePage.dedication} dir="auto" maxLength={400} onChange={(e) => changeTitlePage({ dedication: e.target.value })} />
         </label>
       </section>
+
+      <div className="field">
+        <span>Binding <small>(changing it never changes the text)</small></span>
+        <div className="row">
+          {Object.entries(BINDINGS).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              className={`chip ${bindingOf(book) === k ? 'on' : ''}`}
+              onClick={() => change({ binding: k, ringStyle: ringStyleOf(book), ringColour: ringColourOf(book) })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {bindingOf(book) === 'spiral' && (
+        <>
+          <div className="field">
+            <span>Ring style</span>
+            <div className="row">
+              {Object.entries(RING_STYLES).map(([k, label]) => (
+                <button key={k} type="button" className={`chip ${ringStyleOf(book) === k ? 'on' : ''}`} onClick={() => change({ ringStyle: k })}>{label}</button>
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <span>Ring colour</span>
+            <div className="row">
+              {Object.entries(RING_COLOURS).map(([k, c]) => (
+                <button key={k} type="button" className={`chip ring-chip ${ringColourOf(book) === k ? 'on' : ''}`} onClick={() => change({ ringColour: k })}>
+                  <i style={{ background: c.css }} />
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
 
       <div className="field">
         <span>Paper <small>(applies to every page)</small></span>

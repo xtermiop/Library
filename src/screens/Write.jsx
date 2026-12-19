@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { db, addPage, deletePage, getPages } from '../db'
-import { flush, queueSave, reportError } from '../autosave'
+import { flush, queueSave, queueBookPatch, reportError } from '../autosave'
 import { PAPERS } from '../theme'
-import { TitlePageContent } from '../components/BookFaces'
+import TitlePageEditor from '../components/TitlePageEditor'
 import { Dialog } from '../components/Dialog'
 import PageEditor from '../components/PageEditor'
 import Ribbon from '../components/Ribbon'
+import SpiralCoil from '../components/SpiralCoil'
+import { bindingOf, ringStyleOf, ringColourOf } from '../binding'
 import { pageDoc, docHasText } from '../docs'
 
 function useWide() {
@@ -43,7 +45,8 @@ export default function Write({ bookId, onShelf, onSettings }) {
         setBook(b)
         setPages(ps)
         // Opens to the last page; a brand-new, still-empty book opens to its title page.
-        setLeaf(ps.some((p) => docHasText(pageDoc(p))) ? ps.length + 1 : 1)
+        const lead = bindingOf(b) === 'loose' ? 1 : 0
+        setLeaf(ps.some((p) => docHasText(pageDoc(p))) ? ps.length + 1 - lead : 1 - lead)
       } catch (e) {
         reportError(e)
       }
@@ -56,10 +59,17 @@ export default function Write({ bookId, onShelf, onSettings }) {
   if (!book || !pages) return null
 
   // Leaves: 0 = blank, 1 = title page, 2.. = pages 1..n. Wide screens show spreads of two leaves.
-  const L = pages.length + 2
+  // Loose sheets have no inside-cover blank leaf, so the title page is leaf 0.
+  const lead = bindingOf(book) === 'loose' ? 1 : 0
+  const L = pages.length + 2 - lead
   const maxLeaf = wide ? Math.floor((L - 1) / 2) * 2 : L - 1
   const cur = wide ? Math.floor(leaf / 2) * 2 : leaf
-  const leafAt = (i) => (i === 0 ? { type: 'blank' } : i === 1 ? { type: 'title' } : i < L ? { type: 'page', page: pages[i - 2], number: i - 1 } : { type: 'add' })
+  const leafAt = (i) => {
+    const j = i + lead
+    if (j === 0) return { type: 'blank' }
+    if (j === 1) return { type: 'title' }
+    return j < pages.length + 2 ? { type: 'page', page: pages[j - 2], number: j - 1 } : { type: 'add' }
+  }
   const shown = wide ? [leafAt(cur), leafAt(cur + 1)] : [leafAt(cur)]
   const shownPages = shown.filter((s) => s.type === 'page')
   const target = shownPages.find((s) => s.page.id === activeId)?.page ?? shownPages[0]?.page
@@ -72,6 +82,13 @@ export default function Write({ bookId, onShelf, onSettings }) {
     setPages((ps) => ps.map((p) => (p.id === pageId ? { ...p, doc } : p)))
     queueSave(pageId, book.id, doc)
     setBar(false) // toolbar fades while typing
+  }
+
+  // Title page fields: shown at once, and saved through the same autosave queue as page text.
+  function onTitlePage(patch) {
+    const titlePage = { ...book.titlePage, ...patch }
+    setBook((b) => ({ ...b, titlePage }))
+    queueBookPatch(book.id, { titlePage })
   }
 
   async function newPage() {
@@ -141,15 +158,11 @@ export default function Write({ bookId, onShelf, onSettings }) {
         />
       </header>
 
-      <div className="spread" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} key={cur}>
+      <div className={`spread ${lead ? 'loose-sheets' : ''} ${bindingOf(book) === 'spiral' ? 'spiral' : ''}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} key={cur}>
         {shown.map((s, i) => {
           if (s.type === 'blank') return <div key={`b${i}`} className="page blank-leaf" style={{ background: paper.css ?? paper.bg }} />
           if (s.type === 'title') {
-            return (
-              <div key="title" className="page title-leaf" style={{ background: paper.css ?? paper.bg, color: paper.ink }}>
-                <TitlePageContent titlePage={book.titlePage} textStyle={book.textStyle} />
-              </div>
-            )
+            return <TitlePageEditor key="title" titlePage={book.titlePage} textStyle={book.textStyle} paper={paper} paperKey={book.paper} onChange={onTitlePage} />
           }
           if (s.type === 'add') {
             return <button key="add" type="button" className="page add-leaf" onClick={newPage}>+ New page</button>
@@ -161,6 +174,9 @@ export default function Write({ bookId, onShelf, onSettings }) {
             </div>
           )
         })}
+        {bindingOf(book) === 'spiral' && (
+          <SpiralCoil className={`spread-coil ${wide ? '' : 'edge'}`} holes={14} ringStyle={ringStyleOf(book)} ringColour={ringColourOf(book)} />
+        )}
       </div>
 
       <nav className="pager">
