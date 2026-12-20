@@ -6,6 +6,9 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   server: { host: 'localhost' },
   preview: { host: 'localhost' },
+  // Font files under 4 KB would be inlined as data: URIs, which the CSP (font-src 'self') blocks.
+  // The app imports no other assets, so this only affects the bundled fonts.
+  build: { assetsInlineLimit: 0 },
   plugins: [
     react(),
     VitePWA({
@@ -24,7 +27,7 @@ export default defineConfig({
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,png,woff,woff2}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,png,woff2}'] },
     }),
   ],
 })

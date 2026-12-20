@@ -1,0 +1,24 @@
+/* Font dropdown: a button plus a scrollable list; each entry is drawn in its own font. */
+.fp { position: relative; display: block; min-width: 0; }
+.ribbon .fp { display: inline-block; }
+.fp-btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 38px;
+  padding: 0 10px; text-align: start; font-size: 16px; line-height: 1.2;
+  border: 1.5px solid var(--wood-edge); border-radius: 8px; background: var(--surface); color: var(--ink);
+}
+.ribbon .fp-btn { background: var(--bg); width: 190px; max-width: 100%; }
+.fp-btn[aria-expanded="true"] { border-color: var(--accent); }
+.fp-btn:focus-visible, .fp-list:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-list {
+  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; margin: 0; padding: 4px; list-style: none;
+  width: max(100%, 260px); max-width: calc(100vw - 24px);
+  max-height: 60vh; max-height: 60dvh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  background: var(--surface); color: var(--ink);
+  border: 1.5px solid var(--wood-edge); border-radius: 10px; box-shadow: 0 8px 24px var(--shadow);
+}
+.fp-list.right { left: auto; right: 0; }
+.fp-opt { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 8px; font-size: 18px; line-height: 1.25; cursor: pointer; }
+.fp-opt.active { background: var(--line-soft); }
+.fp-opt[aria-selected="true"] { color: var(--accent); }
+.fp-mark { flex: 0 0 16px; display: inline-flex; }

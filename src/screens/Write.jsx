@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { db, addPage, deletePage, getPages } from '../db'
-import { flush, queueSave, reportError } from '../autosave'
+import { flush, queueSave, queueBookPatch, reportError } from '../autosave'
 import { PAPERS } from '../theme'
-import { textCss } from '../components/TextStyle'
+import TitlePageEditor from '../components/TitlePageEditor'
 import { Dialog } from '../components/Dialog'
 import PageEditor from '../components/PageEditor'
 import Ribbon from '../components/Ribbon'
+import SpiralCoil from '../components/SpiralCoil'
+import { bindingOf, ringStyleOf, ringColourOf } from '../binding'
 import { pageDoc, docHasText } from '../docs'
+import { fadeModeOf, fadeOpacityOf, useToolbarFade } from '../fade'
 
 function useWide() {
   const q = '(min-width: 760px)'
@@ -27,10 +31,12 @@ export default function Write({ bookId, onShelf, onSettings }) {
   const [activeId, setActiveId] = useState(null)
   const [editors, setEditors] = useState({})
   const [guides, setGuides] = useState(true) // ruled lines on by default
-  const [bar, setBar] = useState(true)
   const [confirm, setConfirm] = useState(null) // 'delete' | 'clear'
   const wide = useWide()
   const touch = useRef(null)
+  const barRef = useRef(null)
+  const settings = useLiveQuery(() => db.settings.get('main'), [])
+  const faded = useToolbarFade(fadeModeOf(settings), barRef)
 
   useEffect(() => {
     let alive = true
@@ -43,7 +49,8 @@ export default function Write({ bookId, onShelf, onSettings }) {
         setBook(b)
         setPages(ps)
         // Opens to the last page; a brand-new, still-empty book opens to its title page.
-        setLeaf(ps.some((p) => docHasText(pageDoc(p))) ? ps.length + 1 : 1)
+        const lead = bindingOf(b) === 'loose' ? 1 : 0
+        setLeaf(ps.some((p) => docHasText(pageDoc(p))) ? ps.length + 1 - lead : 1 - lead)
       } catch (e) {
         reportError(e)
       }
@@ -56,10 +63,17 @@ export default function Write({ bookId, onShelf, onSettings }) {
   if (!book || !pages) return null
 
   // Leaves: 0 = blank, 1 = title page, 2.. = pages 1..n. Wide screens show spreads of two leaves.
-  const L = pages.length + 2
+  // Loose sheets have no inside-cover blank leaf, so the title page is leaf 0.
+  const lead = bindingOf(book) === 'loose' ? 1 : 0
+  const L = pages.length + 2 - lead
   const maxLeaf = wide ? Math.floor((L - 1) / 2) * 2 : L - 1
   const cur = wide ? Math.floor(leaf / 2) * 2 : leaf
-  const leafAt = (i) => (i === 0 ? { type: 'blank' } : i === 1 ? { type: 'title' } : i < L ? { type: 'page', page: pages[i - 2], number: i - 1 } : { type: 'add' })
+  const leafAt = (i) => {
+    const j = i + lead
+    if (j === 0) return { type: 'blank' }
+    if (j === 1) return { type: 'title' }
+    return j < pages.length + 2 ? { type: 'page', page: pages[j - 2], number: j - 1 } : { type: 'add' }
+  }
   const shown = wide ? [leafAt(cur), leafAt(cur + 1)] : [leafAt(cur)]
   const shownPages = shown.filter((s) => s.type === 'page')
   const target = shownPages.find((s) => s.page.id === activeId)?.page ?? shownPages[0]?.page
@@ -71,7 +85,13 @@ export default function Write({ bookId, onShelf, onSettings }) {
   function onChange(pageId, doc) {
     setPages((ps) => ps.map((p) => (p.id === pageId ? { ...p, doc } : p)))
     queueSave(pageId, book.id, doc)
-    setBar(false) // toolbar fades while typing
+  }
+
+  // Title page fields: shown at once, and saved through the same autosave queue as page text.
+  function onTitlePage(patch) {
+    const titlePage = { ...book.titlePage, ...patch }
+    setBook((b) => ({ ...b, titlePage }))
+    queueBookPatch(book.id, { titlePage })
   }
 
   async function newPage() {
@@ -122,11 +142,11 @@ export default function Write({ bookId, onShelf, onSettings }) {
   const label = shownPages.length ? shownPages.map((s) => s.number).join('–') : 'Title page'
 
   return (
-    <main className="screen write-screen" onPointerUp={() => setBar(true)}>
-      <header className={`toolbar ${bar ? '' : 'faded'}`} onPointerUp={(e) => e.stopPropagation()}>
+    <main className="screen write-screen">
+      <header ref={barRef} className={`toolbar ${faded ? 'faded' : ''}`} style={{ '--fade-opacity': fadeOpacityOf(settings) / 100 }}>
         <div className="toolbar-row">
           <button type="button" className="btn ghost" onClick={onShelf}>← Shelf</button>
-          <span className="where">{book.title}</span>
+          <span className="where">{book.cover.title}</span>
           <button type="button" className="btn ghost" onClick={onSettings}>Settings</button>
         </div>
         <Ribbon
@@ -141,16 +161,11 @@ export default function Write({ bookId, onShelf, onSettings }) {
         />
       </header>
 
-      <div className="spread" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} key={cur}>
+      <div className={`spread ${lead ? 'loose-sheets' : ''} ${bindingOf(book) === 'spiral' ? 'spiral' : ''}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} key={cur}>
         {shown.map((s, i) => {
           if (s.type === 'blank') return <div key={`b${i}`} className="page blank-leaf" style={{ background: paper.css ?? paper.bg }} />
           if (s.type === 'title') {
-            return (
-              <div key="title" className="page title-leaf" style={{ background: paper.css ?? paper.bg, color: paper.ink }}>
-                <h2 dir="auto" style={textCss(book.titleStyle, paper.ink)}>{book.title}</h2>
-                <small>Draft 1</small>
-              </div>
-            )
+            return <TitlePageEditor key="title" titlePage={book.titlePage} textStyle={book.textStyle} paper={paper} paperKey={book.paper} onChange={onTitlePage} />
           }
           if (s.type === 'add') {
             return <button key="add" type="button" className="page add-leaf" onClick={newPage}>+ New page</button>
@@ -162,6 +177,9 @@ export default function Write({ bookId, onShelf, onSettings }) {
             </div>
           )
         })}
+        {bindingOf(book) === 'spiral' && (
+          <SpiralCoil className={`spread-coil ${wide ? '' : 'edge'}`} holes={14} ringStyle={ringStyleOf(book)} ringColour={ringColourOf(book)} />
+        )}
       </div>
 
       <nav className="pager">
