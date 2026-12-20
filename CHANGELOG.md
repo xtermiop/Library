@@ -1,3 +1,162 @@
+# Changelog: Toolbar fade and font dropdown
+
+> **STATUS: `npm install` did NOT run and `npm run build` did NOT run.** The package registry is blocked in the environment this was written in (`npm install` crashed with "Exit handler never called", and an offline install failed with ENOTCACHED), so there is no `node_modules`, no `dist`, and no browser test of any kind. **Nothing below has been built, served or tested.** The only thing that ran is a syntax parse of every changed `.js`/`.jsx` file (passed) and the privacy search (check 5). Run `npm install && npm run build` first and work through "Not verified" before shipping.
+
+## Files changed
+
+Commit 1, "Toolbar fade: tappable when faded, Off/On/While typing with opacity":
+- `src/fade.js` (new): fade constants, `fadeModeOf` / `fadeOpacityOf` readers, and the `useToolbarFade` hook that holds all timing rules.
+- `src/db.js`: `fadeMode: 'off'` and `fadeOpacity: 20` added to the default settings. `ensureSettings` fills those two fields for an existing record that lacks them and touches nothing else.
+- `src/screens/Write.jsx`: reads the settings, uses the hook, passes `--fade-opacity` to the toolbar. The old "fade on every document change" and the page `onPointerUp` handlers are removed.
+- `src/screens/Settings.jsx`: new "Toolbar" section (Fade: Off / On / While typing, hint line, "Faded toolbar visibility" slider 0 to 80 shown only when Fade is not Off).
+- `src/styles.css`: `.toolbar.faded` no longer has `pointer-events: none`; its opacity comes from `--fade-opacity`; instant transition under `prefers-reduced-motion`; styles for the hint and the slider.
+
+Commit 2, "Font picker: styled dropdown":
+- `src/components/FontPicker.jsx` and `src/components/fontpicker.css` (new): button plus `role="listbox"` list, no native `<select>`.
+- `src/components/Ribbon.jsx`: the font `<select>` is replaced by the dropdown. The font size `<select>` is unchanged.
+- `src/components/TextStyle.jsx`: the font chip row is replaced by the dropdown. This one component serves both "Cover text style" and the book's default font in Settings.
+
+Not changed (checked with `git diff` against the base): `vercel.json`, the CSP, `package.json`, `package-lock.json`, `index.html`, `vite.config.js`, `src/theme.js`, `src/main.jsx`, the editor, ribbon layout, guidelines, paper, shelf, title page, checklists, home.
+
+The zip has no `.git`, so the history is in `Library-fade-dropdown.bundle` (a base commit plus the two commits above, no co-author lines). The base commit is only the received project, added so the two commits have something to diff against.
+
+## How it works
+
+- **Tappable when faded.** The faded toolbar keeps receiving events. At 0% it is invisible but still live, so a tap in that spot can hit whatever control is there (for example Settings or Delete page). That follows from the brief. A tap on a faded toolbar un-fades it, and the click lands on the control under the finger.
+- **Off** (default): never fades.
+- **On:** fades after 3 s with no pointerdown, pointermove, keydown, beforeinput, touch or wheel. Any of those brings it back and restarts the 3 s. It does not fade while a dropdown inside the toolbar is open.
+- **While typing:** fades on text input (`beforeinput` with an insert or delete type, inside the page editor or a text field), returns 1.5 s after the last one, and returns at once on a tap. Typing is detected from input events, not document changes, so tapping a colour swatch (which edits the document) does not re-fade the toolbar.
+- **Opacity:** `fadeOpacity` 0 to 80 means that percent visible; 0 is fully hidden. The slider saves on every move and the Write screen reads it live.
+- **Behaviour change to be aware of:** before this, the toolbar always faded while typing. Because the default is Off, existing users now see no fading until they pick a mode.
+- **Dropdown:** closed shows the current font name in that font; open lists all 22 in their own fonts with an SVG check on the current one, scrollable, max height 60dvh. Enter/Space or ArrowUp/Down open it from the button; arrows, Home and End move; Enter or Space selects; Escape closes and returns focus to the button; Tab or a tap outside closes. Font keys are untouched, so existing books keep their font.
+
+## Check results
+
+1. **npm install and build: NOT RUN.** Registry blocked (see STATUS).
+2. **Served with `vercel.json` headers at 127.0.0.1:4174: NOT RUN.** Console, CSP and font 404 results are unknown.
+3. **Functional tests: NOT RUN.** Every item is unverified: faded-toolbar swatch tap, Off, On, While typing, opacity slider (0%, 80%, persistence after reload), reduced motion, dropdown fonts (`document.fonts.check` and width comparison), 390 px scroll with no horizontal overflow, keyboard, existing book font, existing user `fadeMode "off"`, light and dark themes.
+4. **Screenshots: NOT TAKEN.**
+5. **Privacy search: PASS (ran).** Searched `src`, `index.html`, `vite.config.js` for `fetch(`, `XMLHttpRequest`, `http://`, `https://`, `localStorage`, `sessionStorage`, `sendBeacon`, `WebSocket`, `EventSource`, `console.log`: zero matches. The word "lock" does not appear in any UI text (only inside `inline-block` and similar CSS).
+
+## Not verified
+
+Everything in checks 1 to 4. Specific risks to look at first: the list position of the dropdown inside the sticky toolbar on a 390 px phone; whether `beforeinput` fires for typing on your target mobile keyboards (it should, but it is the one assumption the "While typing" mode rests on); and the unused `.ribbon select` rule, which still applies to the size picker only.
+
+---
+
+# Changelog: Add 18 bundled fonts and 2 device fonts
+
+> **STATUS: `npm install` RAN and SUCCEEDED (registry reachable). `npm run build` RAN and SUCCEEDED (exit 0, rebuilt from a deleted `dist` after the final source change).** Checks were run in headless Chromium 131 against that `dist`, served on `http://127.0.0.1:4174` by a small static server that applies every header in `vercel.json` to every response. It is not Vercel itself. Service workers were blocked in the test browser, so the PWA precache was not exercised. See "Not verified".
+
+Base: round 6 (`Library-round6.zip`, branch `feature/shelf-checklists`). The zip contained no `.git`; see "Commit" at the end.
+
+## Files changed
+
+- `package.json`, `package-lock.json`: 18 `@fontsource/*` packages added as `^5.x` dependencies. Nothing else in `package.json` changed.
+- `src/main.jsx`: 35 font CSS imports added after the existing Inter import. The existing font imports are untouched.
+- `src/theme.js`: `FONTS` gains 20 entries after the existing `serif` and `handwriting` entries, which are unchanged. Keys are kebab-case and are stored in books and text marks, so they must not change.
+- `vite.config.js`: one line added, `build: { assetsInlineLimit: 0 }`, with a comment. **This is the only change outside the brief's list, and it was needed for check 2.** Explained under "Findings".
+- `CHANGELOG.md`: this section added at the top.
+- `checks/fonts/`: screenshots, the labelled grid, `results.json` and the test harness (see "Test harness").
+
+Not changed, and confirmed by `diff` against the untouched round-6 tree: `vercel.json`, the CSP, `index.html`, `src/styles.css`, `src/ribbon.css`, `src/db.js`, `src/editor.js`, the picker and ribbon components, the screens, the database, and dark-mode logic. The picker is a wrapping chip row with no fixed height, so it needed no scroll container, and none was added.
+
+## Decisions and deviations (please read)
+
+1. **The picker has 22 entries, not 24.** The brief says "all 24 entries" and lists Inter and Amiri among the "existing fonts". In the code, `FONTS` holds only Serif and Handwriting. Inter is the UI font and Amiri is the Arabic fallback inside the stacks; neither is a picker entry. I added exactly the 20 listed fonts and did not make Inter or Amiri picker entries, since that would be a behaviour change the brief doesn't ask for. Tell me if you want them as entries.
+2. **Generic fallbacks.** The brief lists serif, sans-serif and monospace. Script and handwriting faces end in `cursive` (the existing Handwriting entry does the same). Creepster ends in `fantasy`. Those are two more generic families than the brief named, chosen for fit.
+3. **Bold and italic on 400-only faces.** Lavishly Yours, Mea Culpa, Patrick Hand, Patrick Hand SC, Ubuntu Mono, Pinyon Script, Great Vibes, Yellowtail and Creepster are imported at 400 only, as the brief specifies. When a user taps B or I on those, the browser synthesises bold or italic.
+4. **Device fonts** have no files. They are "Trebuchet MS (device font)" with stack `'Trebuchet MS', 'Trebuchet', sans-serif` and "Verdana (device font)" with stack `Verdana, Geneva, sans-serif`, exactly as briefed.
+5. **Stored keys:** `lavishly-yours`, `mea-culpa`, `merriweather`, `eb-garamond`, `libre-baskerville`, `playfair-display-sc`, `cormorant-garamond`, `source-sans-3`, `lato`, `patrick-hand`, `patrick-hand-sc`, `ubuntu-mono`, `pinyon-script`, `great-vibes`, `yellowtail`, `creepster`, `cinzel`, `noto-naskh-arabic`, `trebuchet`, `verdana`.
+
+## Findings from testing
+
+- **CSP violations found and fixed.** The first build inlined the smallest font subsets as `data:` URIs (4 blocks: two Lato, two Great Vibes). The CSP `font-src 'self'` refused them, so those characters would have silently fallen back. The baseline build had zero inlined fonts. Fix: `assetsInlineLimit: 0` in `vite.config.js`. The app imports no other assets, so only the fonts are affected. After the fix the built CSS contains no `data:font` and the browser reported zero CSP violations.
+- **Pre-existing contrast item, not changed.** The selected chip (for example "Serif" when chosen) has cream text on the `#8F6440` accent at **4.44 : 1**, which is just under the WCAG AA 4.5 threshold. The baseline build gives exactly 4.44, so this predates the fonts. Unselected chips are 10.66 : 1. I did not change the accent colour, because the brief says to change nothing else. It is a one-line change if you want it.
+
+## Check results
+
+**Check 1: `npm install` and `npm run build`: PASS.** Both succeeded. The baseline (round 6 as received) was built first: CSS 48.71 kB (gzip 8.43 kB), JS 607.56 kB (gzip 189.84 kB). After: CSS 109.61 kB (gzip 14.03 kB), JS 609.12 kB (gzip 190.34 kB). The JS increase is 1.56 kB, since the font CSS is a separate file. (`npm` reports 6 audit warnings in existing dependencies. I did not change them, because that is out of scope.)
+
+**Check 2: served with `vercel.json` headers at 127.0.0.1:4174: PASS.**
+- Console: zero `console.error` messages and zero uncaught page errors, across the full suite and the legacy-book test. (Warnings were not captured.)
+- CSP: zero `securitypolicyviolation` events (after the fix above).
+- Network: zero responses with status 400 or above; 43 font requests in the suite, none failed. Every request went to `127.0.0.1:4174`. Nothing else was contacted.
+
+**Check 3: functional tests.** Test file: `checks/fonts/harness/suite.mjs`. The expected font stacks are parsed from `src/theme.js`, not copied by hand.
+
+| Test | Result |
+|---|---|
+| Ribbon Font select has 22 entries in the briefed order (Serif, Handwriting, then the 20 new labels) | PASS |
+| Each of the 22 entries, applied to a selected sentence, sets the computed font stack to the stack in `theme.js` | PASS (22 of 22) |
+| Each of the 22 entries produces a distinct text width, except the two device fonts, which fall back to the same sans-serif | PASS (21 distinct; Trebuchet and Verdana match) |
+| Settings picker shows 22 chips with the expected labels; each chip changes the preview text's computed font | PASS (22 of 22) |
+| Cover-text picker also reads all 22 | PASS |
+| `document.fonts.check()` is true for every bundled family, weight and style in the brief (35 combinations across 18 families) | PASS. Every combination has at least one face in the `loaded` state. |
+| Arabic in a right-to-left book renders in Noto Naskh Arabic | PASS. Direction is `rtl`, the Arabic text is present, and the Arabic unicode-range subset of Noto Naskh Arabic is `loaded`. |
+| Device fonts render differently from the default sans-serif on a machine that has them | **Not testable here: the test machine does not have Trebuchet MS or Verdana.** Measured: both fall back to sans-serif. |
+| Picker fits a 390 px phone with no horizontal overflow | PASS. Document scroll width ≤ 390; all 22 chips lie between x = 0 and x = 390 and wrap onto several rows. |
+| Existing fonts still work (Serif → Lora, Handwriting → Caveat) | PASS |
+| An existing book keeps its font after the upgrade | PASS. A book was created in the round-6 build with Handwriting selected. Its stored record is byte-identical after the new build loads it, and the writing page still renders in Caveat. (`checks/fonts/harness/seed-legacy.mjs`, `dump-legacy.mjs`, `verify-legacy.mjs`) |
+| Dark mode: picker and preview text readable | PASS for unselected chips and the preview. Minimum contrast in dark mode across all 22 chips is ≥ 4.5 : 1. |
+| Light mode: unselected chips and preview | PASS (min 10.66 : 1 chips, 10.56 : 1 preview) |
+| Light mode: selected chip | **FAIL, pre-existing:** 4.44 : 1, identical in the baseline build. See "Findings". |
+
+**Check 4: screenshots: PASS.** The writing page with each of the 18 bundled fonts applied to the same sentence: `checks/fonts/shots/<key>.png` (18 files). The labelled grid is `checks/fonts/shots/bundled-fonts-grid.png`. Also included: the Arabic RTL capture (`arabic-rtl-noto.png`), and the picker in light, dark and 390 px (`picker-light.png`, `picker-dark.png`, `picker-390.png`).
+
+**Check 5: privacy search: PASS, zero matches.** Patterns searched in `src`, `index.html` and `vite.config.js`: `fetch(`, `XMLHttpRequest`, `http://`, `https://`, `localStorage`, `sessionStorage`, `sendBeacon`, `WebSocket`, `EventSource`, `console.log`. The untouched baseline also has zero matches. The built JS and CSS contain 16 `http` strings, the same 16 as the baseline. They are XML namespace identifiers and documentation links inside React, ProseMirror and Dexie, not network requests.
+
+**Check 6: sizes.**
+- JS and CSS: see Check 1.
+- Font files added to `dist/assets`: **292 files (woff2 and woff), 6,215,668 bytes, which is 6,070 KiB (5.93 MiB).** Of these, the woff2 files are 146 files and 2,820 KiB. Browsers download woff2, so that is the per-visit cost; woff is included because the PWA precache glob matches it.
+- PWA precache: 125 entries, 3,097.95 KiB before; 417 entries, 9,228.94 KiB after. **The service worker will download about 6 MB of new font files on the first visit to install the offline cache.** If that matters, the fix is to narrow the workbox glob or the imported subsets; I did not change either.
+
+## Not verified
+
+- **Browsers.** Only Chromium 131, headless, on Linux. No Safari, Firefox, iOS or Android test.
+- **Device fonts on a machine that has them.** Not tested (see check 3).
+- **Service worker and offline.** Service workers were blocked in the test browser, so the precache, the offline behaviour of the new fonts, and the update flow were not exercised.
+- **Vercel itself.** The headers were applied by a local server, from the same `vercel.json`. Vercel's own handling was not tested.
+- **Dark mode on the writing page.** Dark mode was tested on the picker and preview only.
+- **Italic and bold on 400-only faces.** The synthesised styles look as the browser draws them; I did not judge them.
+- **Subset coverage.** I verified the Latin and Arabic subsets that the test text used. I did not test every unicode-range subset (for example Vietnamese, Cyrillic or Greek) for each family.
+- **Licence texts.** I read the licence files shipped in the packages, not the upstream font licences. Yellowtail's package ships Apache License 2.0. The brief asked for the licence each package states, so I have reported that. Please confirm it against the upstream font before release; it may be a packaging error.
+
+## Licence (as stated by each package)
+
+| Package | Licence | Note |
+|---|---|---|
+| `@fontsource/lavishly-yours` | OFL-1.1 | |
+| `@fontsource/mea-culpa` | OFL-1.1 | |
+| `@fontsource/merriweather` | OFL-1.1 | |
+| `@fontsource/eb-garamond` | OFL-1.1 | |
+| `@fontsource/libre-baskerville` | OFL-1.1 | |
+| `@fontsource/playfair-display-sc` | OFL-1.1 | |
+| `@fontsource/cormorant-garamond` | OFL-1.1 | |
+| `@fontsource/source-sans-3` | OFL-1.1 | |
+| `@fontsource/lato` | OFL-1.1 | Its LICENSE file names the fonts and the OFL. |
+| `@fontsource/patrick-hand` | OFL-1.1 | |
+| `@fontsource/patrick-hand-sc` | OFL-1.1 | |
+| `@fontsource/ubuntu-mono` | UFL-1.0 | Ubuntu Font Licence 1.0. Its own terms apply, not the OFL. |
+| `@fontsource/pinyon-script` | OFL-1.1 | |
+| `@fontsource/great-vibes` | OFL-1.1 | |
+| `@fontsource/yellowtail` | Apache-2.0 | Package LICENSE file is Apache License 2.0. **To confirm against upstream.** |
+| `@fontsource/creepster` | OFL-1.1 | |
+| `@fontsource/cinzel` | OFL-1.1 | |
+| `@fontsource/noto-naskh-arabic` | OFL-1.1 | |
+
+Device fonts (Trebuchet MS, Verdana) ship no files and are not redistributed.
+
+## Test harness
+
+`checks/fonts/harness/` holds the scripts used for checks 2 to 4. They are not part of the app and are not imported by it. They use `playwright-core` and `@sparticuz/chromium` (installed outside the project, since the Playwright browser CDN was blocked), and they point at `/home/claude/...` paths. `run.sh` starts the server, runs one script and stops the server. `seed-legacy.mjs` needs a baseline build (the untouched round-6 `dist`) to create the legacy book.
+
+## Commit
+
+The zip did not include `.git`, so the commit was made in a git repository created from the round-6 tree. That repository has two commits: a baseline commit with the untouched round-6 tree, and then **"Add 18 bundled fonts and 2 device fonts"**, which holds every change above. The baseline commit exists only so the feature commit can be reviewed as a diff. The commit has no co-author lines. `Library-fonts-commit.patch` is included in the outputs so the commit can be applied to the real repository with `git am`.
+
+---
+
 # Changelog: round 6 (Edit tag, full-size loose sheets, visible spiral rings)
 
 > **STATUS: `npm install` and `npm run build` both RAN and SUCCEEDED** (Node 22, npm 10, registry reachable). The final checks were run against a clean `dist` built from the final source, served on `http://127.0.0.1:4174` with the exact headers from `vercel.json` (a small static server in a harness outside the repo). Real Chromium (Playwright) drove the real app: Dexie, Tiptap, the PWA service worker and fonts were all exercised. Only Chromium was tested (see "Not verified").

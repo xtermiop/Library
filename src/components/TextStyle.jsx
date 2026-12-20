@@ -1,4 +1,5 @@
 import { FONTS, TEXT_COLORS } from '../theme'
+import FontPicker from './FontPicker'
 
 // One text-styling component, reused for the book title and cover text (full),
 // and for the book's default font and size (compact).
@@ -23,13 +24,7 @@ export default function TextStyleEditor({ value, onChange, compact }) {
 
   return (
     <div className="tse">
-      <div className="tse-row">
-        {Object.entries(FONTS).map(([key, f]) => (
-          <button key={key} type="button" className={`chip ${value.font === key ? 'on' : ''}`} style={{ fontFamily: f.family }} onClick={() => set({ font: key })}>
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <FontPicker label="Font" value={value.font} onChange={(font) => set({ font })} />
       <div className="tse-row">
         <button type="button" className="chip" onClick={() => set({ size: Math.max(12, value.size - 2) })}>A−</button>
         <span className="tse-size">{value.size}</span>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { db, addPage, deletePage, getPages } from '../db'
 import { flush, queueSave, queueBookPatch, reportError } from '../autosave'
 import { PAPERS } from '../theme'
@@ -9,6 +10,7 @@ import Ribbon from '../components/Ribbon'
 import SpiralCoil from '../components/SpiralCoil'
 import { bindingOf, ringStyleOf, ringColourOf } from '../binding'
 import { pageDoc, docHasText } from '../docs'
+import { fadeModeOf, fadeOpacityOf, useToolbarFade } from '../fade'
 
 function useWide() {
   const q = '(min-width: 760px)'
@@ -29,10 +31,12 @@ export default function Write({ bookId, onShelf, onSettings }) {
   const [activeId, setActiveId] = useState(null)
   const [editors, setEditors] = useState({})
   const [guides, setGuides] = useState(true) // ruled lines on by default
-  const [bar, setBar] = useState(true)
   const [confirm, setConfirm] = useState(null) // 'delete' | 'clear'
   const wide = useWide()
   const touch = useRef(null)
+  const barRef = useRef(null)
+  const settings = useLiveQuery(() => db.settings.get('main'), [])
+  const faded = useToolbarFade(fadeModeOf(settings), barRef)
 
   useEffect(() => {
     let alive = true
@@ -81,7 +85,6 @@ export default function Write({ bookId, onShelf, onSettings }) {
   function onChange(pageId, doc) {
     setPages((ps) => ps.map((p) => (p.id === pageId ? { ...p, doc } : p)))
     queueSave(pageId, book.id, doc)
-    setBar(false) // toolbar fades while typing
   }
 
   // Title page fields: shown at once, and saved through the same autosave queue as page text.
@@ -139,8 +142,8 @@ export default function Write({ bookId, onShelf, onSettings }) {
   const label = shownPages.length ? shownPages.map((s) => s.number).join('–') : 'Title page'
 
   return (
-    <main className="screen write-screen" onPointerUp={() => setBar(true)}>
-      <header className={`toolbar ${bar ? '' : 'faded'}`} onPointerUp={(e) => e.stopPropagation()}>
+    <main className="screen write-screen">
+      <header ref={barRef} className={`toolbar ${faded ? 'faded' : ''}`} style={{ '--fade-opacity': fadeOpacityOf(settings) / 100 }}>
         <div className="toolbar-row">
           <button type="button" className="btn ghost" onClick={onShelf}>← Shelf</button>
           <span className="where">{book.cover.title}</span>

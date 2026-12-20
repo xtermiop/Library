@@ -1,6 +1,7 @@
 import { useEffect, useReducer } from 'react'
-import { FONTS, TEXT_COLORS } from '../theme'
+import { TEXT_COLORS } from '../theme'
 import { setFmt } from '../editor'
+import FontPicker from './FontPicker'
 
 const SIZES = [12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 48]
 
@@ -36,9 +37,7 @@ export default function Ribbon({ editor, base, guides, onGuides, onNewPage, onCl
     <div className={`ribbon ${off ? 'disabled' : ''}`}>
       <div className="ribbon-row">
         <div className="ribbon-group">
-          <select aria-label="Font" value={curFont} disabled={off} onChange={(e) => setFmt(editor, { font: e.target.value })}>
-            {Object.entries(FONTS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}
-          </select>
+          <FontPicker label="Font" value={curFont} disabled={off} onChange={(font) => setFmt(editor, { font })} />
           <select aria-label="Font size" value={curSize} disabled={off} onChange={(e) => setFmt(editor, { size: Number(e.target.value) })}>
             {(SIZES.includes(curSize) ? SIZES : [...SIZES, curSize].sort((a, b) => a - b)).map((s) => <option key={s} value={s}>{s}</option>)}
           </select>

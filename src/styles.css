@@ -102,6 +102,9 @@ h1 { font-size: 20px; margin: 0; font-weight: 600; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .sticky-actions { position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--bg); }
 .preview { border-radius: 8px; padding: 14px; min-height: 56px; display: flex; align-items: center; justify-content: center; text-align: center; outline: 1px solid var(--outline-soft); }
+.hint { margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-soft); }
+.field input[type="range"] { padding: 0; border: 0; background: transparent; accent-color: var(--accent); width: 100%; min-height: 32px; }
+.field output { font-weight: 400; color: var(--ink-soft); margin-inline-start: 6px; }
 .tse { display: flex; flex-direction: column; gap: 8px; }
 .tse-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .tse-size { min-width: 28px; text-align: center; font-size: 14px; }
@@ -126,8 +129,10 @@ h1 { font-size: 20px; margin: 0; font-weight: 600; }
 
 /* Writing and reading */
 .write-screen { padding: 0 0 24px; max-width: 1100px; }
-.toolbar { position: sticky; top: 0; z-index: 10; background: var(--surface); padding: 8px 12px; transition: opacity 0.4s; border-bottom: 1px solid var(--line-soft); }
-.toolbar.faded { opacity: 0; pointer-events: none; }
+.toolbar { position: sticky; top: 0; z-index: 10; background: var(--surface); padding: 8px 12px; transition: opacity 0.12s; border-bottom: 1px solid var(--line-soft); }
+/* A faded toolbar still receives taps; a tap brings it back (see src/fade.js). */
+.toolbar.faded { opacity: var(--fade-opacity, 0.2); transition-duration: 0.4s; }
+@media (prefers-reduced-motion: reduce) { .toolbar, .toolbar.faded { transition: none; } }
 .toolbar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; }
 .toolbar-row.scroll { justify-content: flex-start; overflow-x: auto; padding-bottom: 6px; }
 .where { font-weight: 600; font-size: 14px; }

@@ -69,11 +69,23 @@ const DEFAULT_SETTINGS = {
   persistRequested: false,
   persisted: false,
   remindSnoozedUntil: 0,
+  fadeMode: 'off', // toolbar fade: 'off' | 'on' | 'typing'
+  fadeOpacity: 20, // how visible the faded toolbar is, 0 to 80 (percent)
 }
 
 export async function ensureSettings() {
   const existing = await db.settings.get('main')
-  if (existing) return existing
+  if (existing) {
+    // Existing users get the toolbar fade defaults; nothing else in the record is touched.
+    const fill = {}
+    if (existing.fadeMode === undefined) fill.fadeMode = DEFAULT_SETTINGS.fadeMode
+    if (existing.fadeOpacity === undefined) fill.fadeOpacity = DEFAULT_SETTINGS.fadeOpacity
+    if (Object.keys(fill).length) {
+      await db.settings.update('main', fill)
+      return { ...existing, ...fill }
+    }
+    return existing
+  }
   await db.settings.put(DEFAULT_SETTINGS) // default shelf is created on first open
   return DEFAULT_SETTINGS
 }

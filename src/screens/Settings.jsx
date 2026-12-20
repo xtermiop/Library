@@ -7,6 +7,38 @@ import { bindingOf, ringStyleOf, ringColourOf } from '../binding'
 import TextStyleEditor, { textCss } from '../components/TextStyle'
 import { onColor } from '../components/BookFaces'
 import { Dialog } from '../components/Dialog'
+import { FADE_MODES, FADE_MAX_OPACITY, fadeModeOf, fadeOpacityOf } from '../fade'
+
+// Toolbar fade: whole-library settings, stored in the settings record next to the theme.
+function ToolbarSettings({ settings }) {
+  const mode = fadeModeOf(settings)
+  const [opacity, setOpacity] = useState(() => fadeOpacityOf(settings))
+  const setMode = (fadeMode) => patchSettings({ fadeMode }).catch(reportError)
+  const setVisible = (v) => {
+    setOpacity(v)
+    patchSettings({ fadeOpacity: v }).catch(reportError)
+  }
+  return (
+    <section className="settings-group" aria-labelledby="toolbar-h">
+      <h2 id="toolbar-h">Toolbar</h2>
+      <div className="field">
+        <span id="fade-label">Fade <small>(whole library)</small></span>
+        <div className="row" role="radiogroup" aria-labelledby="fade-label">
+          {Object.entries(FADE_MODES).map(([k, label]) => (
+            <button key={k} type="button" role="radio" aria-checked={mode === k} className={`chip ${mode === k ? 'on' : ''}`} onClick={() => setMode(k)}>{label}</button>
+          ))}
+        </div>
+        <p className="hint">The toolbar fades while you write. Tap the page or the toolbar to bring it back.</p>
+      </div>
+      {mode !== 'off' && (
+        <label className="field">
+          <span>Faded toolbar visibility <output>{opacity}%</output></span>
+          <input type="range" min="0" max={FADE_MAX_OPACITY} step="1" value={opacity} onChange={(e) => setVisible(Number(e.target.value))} />
+        </label>
+      )}
+    </section>
+  )
+}
 
 export default function Settings({ bookId, onBack, onDeleted, onDuplicated }) {
   const [book, setBook] = useState(null)
@@ -206,6 +238,8 @@ export default function Settings({ bookId, onBack, onDeleted, onDuplicated }) {
           <button type="button" className={`chip ${settings.shelfStyle === 'book' ? 'on' : ''}`} onClick={() => patchSettings({ shelfStyle: 'book' })}>Book shelf</button>
         </div>
       </div>
+
+      <ToolbarSettings settings={settings} />
 
       <div className="field">
         <span>Backup and management</span>
